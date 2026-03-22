@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FundTrace AI — Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><text y='32' font-size='32'>🔍</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .alerts-table-wrap { padding: 0 20px 20px; }
+    .page-header { margin-bottom: 24px; }
+    .page-header h1 { font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:600; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; }
+    .page-header p { font-size:12px; color:rgba(143,168,200,0.6); margin-top:3px; }
+    .account-link { color:var(--cyan); text-decoration:none; font-weight:500; font-size:12px; }
+    .account-link:hover { text-decoration:underline; }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">⚠ DEMO MODE — Simulated Data for Hackathon Presentation &nbsp;|&nbsp; iDEA 2.0 PSBs Hackathon Series 2026</div>
+
+  <nav class="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="hexagon">🔍</div>
+      <span class="nav-brand">FundTrace AI</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="graph.html">Graph Explorer</a></li>
+      <li><a href="alerts.html">Fraud Alerts</a></li>
+      <li><a href="report.html">STR Reports</a></li>
+    </ul>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      Live Monitoring
+    </div>
+  </nav>
+  <div class="progress-bar-wrap"><div class="progress-bar-inner"></div></div>
+
+  <div class="page-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <button class="sidebar-toggle" title="Toggle sidebar">☰</button>
+      <a href="index.html" class="sidebar-nav-item active"><span class="icon">⬛</span><span>Dashboard</span></a>
+      <a href="graph.html" class="sidebar-nav-item"><span class="icon">🕸</span><span>Graph Explorer</span></a>
+      <a href="alerts.html" class="sidebar-nav-item"><span class="icon">🚨</span><span>Fraud Alerts</span></a>
+      <a href="report.html" class="sidebar-nav-item"><span class="icon">📄</span><span>STR Reports</span></a>
+      <div class="sidebar-section">System</div>
+      <div class="system-health">
+        <div class="health-title">System Health</div>
+        <div class="health-item"><span>Kafka</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>Neo4j</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>ML Engine</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>FIU API</span><div class="health-dot yellow"></div></div>
+      </div>
+      <div class="mini-chart">
+        <div class="mini-chart-title">Alerts / Hour</div>
+        <div class="mini-bars" id="mini-chart-bars"></div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+      <div class="page-header fade-up">
+        <h1>Intelligence Dashboard</h1>
+        <p>Last updated: <span id="last-updated"></span></p>
+      </div>
+
+      <!-- Hero -->
+      <section class="hero fade-up">
+        <div class="hero-title">Intelligent Fund Flow Tracking</div>
+        <p class="hero-sub">Real-time detection of money laundering, round-tripping &amp; structuring across all PSB channels — powered by Graph AI and ML anomaly detection.</p>
+        <div class="hero-counters">
+          <div class="hero-counter">
+            <div class="hero-counter-val" id="ctr-fraud">₹0 Cr</div>
+            <div class="hero-counter-label">Fraud Detected in FY24</div>
+          </div>
+          <div class="hero-counter">
+            <div class="hero-counter-val" id="ctr-accuracy">0%</div>
+            <div class="hero-counter-label">ML Model Accuracy</div>
+          </div>
+          <div class="hero-counter">
+            <div class="hero-counter-val" id="ctr-latency">&lt;0s</div>
+            <div class="hero-counter-label">Alert Latency</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stat Cards -->
+      <div class="stat-grid">
+        <div class="card stat-card fade-up">
+          <div class="stat-icon">📊</div>
+          <div class="stat-label">Transactions Monitored</div>
+          <div class="stat-value" id="stat-txn">0</div>
+          <div class="stat-trend up">▲ 3.2% vs yesterday</div>
+        </div>
+        <div class="card stat-card fade-up">
+          <div class="stat-icon">🚨</div>
+          <div class="stat-label">Active Fraud Alerts</div>
+          <div class="stat-value" id="stat-alerts">0</div>
+          <div class="stat-trend down">▲ 8 new in last hour</div>
+        </div>
+        <div class="card stat-card fade-up">
+          <div class="stat-icon">📋</div>
+          <div class="stat-label">STRs Filed Today</div>
+          <div class="stat-value" id="stat-strs">0</div>
+          <div class="stat-trend up">▲ 4 since morning</div>
+        </div>
+        <div class="card stat-card fade-up">
+          <div class="stat-icon">👁</div>
+          <div class="stat-label">Accounts Under Watch</div>
+          <div class="stat-value" id="stat-watch">0</div>
+          <div class="stat-trend down">▼ 5 cleared today</div>
+        </div>
+      </div>
+
+      <!-- Recent Alerts Table -->
+      <div class="card fade-up" style="margin-bottom:24px;">
+        <div class="card-pad" style="padding-bottom:8px;">
+          <div class="section-title">Recent Fraud Alerts</div>
+        </div>
+        <div class="alerts-table-wrap">
+          <div class="table-wrap">
+            <table id="alerts-table">
+              <thead>
+                <tr>
+                  <th>Alert ID</th>
+                  <th>Account</th>
+                  <th>Pattern Detected</th>
+                  <th>Risk Score</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="alerts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    FundTrace AI — Built for iDEA 2.0 &nbsp;|&nbsp; PSBs Hackathon Series 2026 &nbsp;|&nbsp; Ministry of Finance, Government of India
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Last updated
+    document.getElementById('last-updated').textContent = new Date().toLocaleString('en-IN', {dateStyle:'medium',timeStyle:'short'});
+
+    // Hero counters
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        const fraudEl = document.getElementById('ctr-fraud');
+        const accEl = document.getElementById('ctr-accuracy');
+        const latEl = document.getElementById('ctr-latency');
+        animateCounter(fraudEl, 71500, 2000, '₹', ' Cr');
+        animateCounter(accEl, 91.3, 1800, '', '%');
+        animateCounter(latEl, 1.8, 1500, '<', ' Sec');
+      }, 300);
+
+      // Stat counters
+      setTimeout(() => {
+        animateCounter(document.getElementById('stat-txn'), 284391, 2000);
+        animateCounter(document.getElementById('stat-alerts'), 47, 1200);
+        animateCounter(document.getElementById('stat-strs'), 12, 900);
+        animateCounter(document.getElementById('stat-watch'), 218, 1400);
+      }, 400);
+
+      // Render alerts table
+      const tbody = document.getElementById('alerts-tbody');
+      const rows = FRAUD_ALERTS.slice(0, 8);
+      rows.forEach((a, i) => {
+        const riskClass = a.riskLevel === 'High' ? 'badge-high' : a.riskLevel === 'Medium' ? 'badge-medium' : 'badge-low';
+        const statusClass = a.status === 'Escalated' ? 'badge-escalated' : a.status === 'Cleared' ? 'badge-cleared' : 'badge-review';
+        const score = a.riskLevel === 'High' ? Math.floor(Math.random()*10+85) : a.riskLevel === 'Medium' ? Math.floor(Math.random()*15+60) : Math.floor(Math.random()*20+30);
+        const tr = document.createElement('tr');
+        tr.style.animationDelay = `${i * 60}ms`;
+        tr.innerHTML = `
+          <td style="font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--cyan);font-size:12px;">${a.alertId}</td>
+          <td><a href="graph.html" class="account-link">${a.accounts[0]}</a></td>
+          <td style="color:var(--text);font-weight:500;">${a.pattern}</td>
+          <td><span class="badge ${riskClass}">${score}</span></td>
+          <td style="font-weight:600;">${formatINR(a.amount)}</td>
+          <td><span class="badge ${statusClass}">${a.status}</span></td>
+          <td><a href="graph.html" class="btn btn-ghost btn-sm">View Graph</a></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    });
+  </script>
+</body>
+</html>

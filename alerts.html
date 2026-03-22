@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FundTrace AI — Fraud Alerts</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><text y='32' font-size='32'>🔍</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .alerts-header { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+    .alerts-header h1 { font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; color:var(--text); }
+    .count-badge {
+      background:rgba(255,59,59,0.15); border:1px solid rgba(255,59,59,0.3);
+      color:#FF3B3B; font-size:13px; font-weight:700; padding:4px 12px; border-radius:20px;
+    }
+    /* Filter bar */
+    .filter-bar {
+      display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;
+      padding:14px 16px; background:var(--card-glass); border:1px solid var(--border);
+      border-radius:var(--radius); border-left:3px solid var(--cyan);
+    }
+    .filter-bar select, .filter-bar input {
+      background:rgba(10,22,40,0.8); border:1px solid var(--border);
+      color:var(--text); padding:7px 12px; border-radius:var(--radius-sm);
+      font-size:12px; font-family:'Inter',sans-serif; outline:none;
+      transition:border-color 0.2s;
+    }
+    .filter-bar select:focus, .filter-bar input:focus { border-color:var(--cyan); }
+    /* Alert Cards */
+    .alerts-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(480px,1fr)); gap:16px; margin-bottom:28px; }
+    .alert-card {
+      background:var(--card-glass); border:1px solid var(--border);
+      border-radius:var(--radius); backdrop-filter:blur(12px);
+      padding:18px 20px; border-left:4px solid var(--orange);
+      box-shadow:var(--shadow-card); transition:all 0.3s ease;
+      position:relative; overflow:hidden;
+    }
+    .alert-card:hover { transform:translateY(-2px); box-shadow:0 12px 40px rgba(0,0,0,0.5); }
+    .alert-card.high { border-left-color:#FF3B3B; }
+    .alert-card.medium { border-left-color:var(--orange); }
+    .alert-card.low { border-left-color:var(--green); }
+    .alert-card.high.pulse-card { animation:cardPulse 2.5s ease-in-out infinite; }
+    @keyframes cardPulse {
+      0%,100% { box-shadow:var(--shadow-card); }
+      50% { box-shadow:0 0 24px rgba(255,59,59,0.3), var(--shadow-card); }
+    }
+    .alert-card-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:10px; }
+    .alert-id { font-family:'Space Grotesk',sans-serif; font-size:13px; font-weight:700; color:var(--cyan); }
+    .alert-ts { font-size:10px; color:var(--muted); margin-top:2px; }
+    .alert-pattern { font-size:15px; font-weight:700; color:var(--text); margin-bottom:6px; font-family:'Space Grotesk',sans-serif; }
+    .alert-desc { font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:12px; }
+    .alert-accounts { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px; }
+    .alert-amount { font-size:13px; font-weight:600; color:var(--text); margin-bottom:12px; }
+    .alert-amount span { color:var(--gold); font-family:'Space Grotesk',sans-serif; }
+    .alert-footer { display:flex; align-items:center; justify-content:space-between; }
+    .alert-actions { display:flex; gap:8px; }
+    /* Circular risk indicator */
+    .risk-circle {
+      width:48px; height:48px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:700;
+      position:relative;
+    }
+    .risk-circle svg { position:absolute; top:0; left:0; transform:rotate(-90deg); }
+    .risk-circle-val { position:relative; z-index:1; }
+    /* Heatmap */
+    .heatmap-section { margin-top:8px; }
+    .heatmap-grid {
+      display:grid; grid-template-columns:repeat(24,1fr); gap:3px;
+      margin-top:10px;
+    }
+    .heatmap-cell {
+      height:20px; border-radius:3px; transition:transform 0.2s;
+      cursor:default;
+    }
+    .heatmap-cell:hover { transform:scale(1.3); z-index:1; }
+    .heatmap-days { display:flex; flex-direction:column; gap:3px; margin-top:10px; }
+    .heatmap-row { display:grid; grid-template-columns:50px repeat(24,1fr); gap:3px; align-items:center; }
+    .heatmap-day-label { font-size:10px; color:var(--muted); text-align:right; padding-right:8px; }
+    .heatmap-hours { display:grid; grid-template-columns:repeat(24,1fr); gap:3px; margin-bottom:4px; padding-left:58px; }
+    .heatmap-hour-label { font-size:9px; color:rgba(143,168,200,0.5); text-align:center; }
+    .dismissed { opacity:0.4; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">⚠ DEMO MODE — Simulated Data for Hackathon Presentation &nbsp;|&nbsp; iDEA 2.0 PSBs Hackathon Series 2026</div>
+
+  <nav class="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="hexagon">🔍</div>
+      <span class="nav-brand">FundTrace AI</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="graph.html">Graph Explorer</a></li>
+      <li><a href="alerts.html">Fraud Alerts</a></li>
+      <li><a href="report.html">STR Reports</a></li>
+    </ul>
+    <div class="live-badge"><div class="live-dot"></div>Live Monitoring</div>
+  </nav>
+  <div class="progress-bar-wrap"><div class="progress-bar-inner"></div></div>
+
+  <div class="page-layout">
+    <aside class="sidebar">
+      <button class="sidebar-toggle">☰</button>
+      <a href="index.html" class="sidebar-nav-item"><span class="icon">⬛</span><span>Dashboard</span></a>
+      <a href="graph.html" class="sidebar-nav-item"><span class="icon">🕸</span><span>Graph Explorer</span></a>
+      <a href="alerts.html" class="sidebar-nav-item active"><span class="icon">🚨</span><span>Fraud Alerts</span></a>
+      <a href="report.html" class="sidebar-nav-item"><span class="icon">📄</span><span>STR Reports</span></a>
+      <div class="sidebar-section">System</div>
+      <div class="system-health">
+        <div class="health-title">System Health</div>
+        <div class="health-item"><span>Kafka</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>Neo4j</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>ML Engine</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>FIU API</span><div class="health-dot yellow"></div></div>
+      </div>
+      <div class="mini-chart">
+        <div class="mini-chart-title">Alerts / Hour</div>
+        <div class="mini-bars" id="mini-chart-bars"></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="alerts-header fade-up">
+        <h1>Active Fraud Alerts</h1>
+        <span class="count-badge" id="alert-count">47 Active</span>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar fade-up">
+        <select id="filter-pattern" onchange="filterAlerts()">
+          <option value="">All Patterns</option>
+          <option value="Round-Tripping">Round-Tripping</option>
+          <option value="Structuring">Structuring</option>
+          <option value="Layering">Layering</option>
+          <option value="Dormant Activation">Dormant Activation</option>
+          <option value="Shell Company">Shell Company</option>
+        </select>
+        <select id="filter-risk" onchange="filterAlerts()">
+          <option value="">All Risk Levels</option>
+          <option value="High">High Risk</option>
+          <option value="Medium">Medium Risk</option>
+          <option value="Low">Low Risk</option>
+        </select>
+        <select id="filter-branch" onchange="filterAlerts()">
+          <option value="">All Branches</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Delhi">Delhi</option>
+          <option value="Varanasi">Varanasi</option>
+          <option value="Kochi">Kochi</option>
+          <option value="Kolkata">Kolkata</option>
+        </select>
+        <input type="date" id="filter-date" value="2026-03-14" onchange="filterAlerts()" />
+        <button class="btn btn-ghost btn-sm" onclick="resetFilters()">✕ Clear</button>
+      </div>
+
+      <!-- Alert Cards -->
+      <div class="alerts-grid" id="alerts-grid"></div>
+
+      <!-- Heatmap -->
+      <div class="card card-pad fade-up heatmap-section">
+        <div class="section-title">Alert Frequency Heatmap — Last 7 Days</div>
+        <div class="heatmap-hours" id="heatmap-hours"></div>
+        <div class="heatmap-days" id="heatmap-days"></div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:11px;color:var(--muted);">
+          <span>Low</span>
+          <div style="display:flex;gap:2px;">
+            <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,212,255,0.05);"></div>
+            <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,212,255,0.2);"></div>
+            <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,212,255,0.4);"></div>
+            <div style="width:14px;height:14px;border-radius:2px;background:rgba(0,212,255,0.65);"></div>
+            <div style="width:14px;height:14px;border-radius:2px;background:var(--cyan);"></div>
+          </div>
+          <span>High</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    FundTrace AI — Built for iDEA 2.0 &nbsp;|&nbsp; PSBs Hackathon Series 2026 &nbsp;|&nbsp; Ministry of Finance, Government of India
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    function getRiskScore(level) {
+      if (level === 'High') return Math.floor(Math.random() * 10 + 85);
+      if (level === 'Medium') return Math.floor(Math.random() * 15 + 60);
+      return Math.floor(Math.random() * 20 + 30);
+    }
+
+    function riskCircle(score, level) {
+      const color = level === 'High' ? '#FF3B3B' : level === 'Medium' ? '#FF6B35' : '#00C896';
+      const r = 20, circ = 2 * Math.PI * r;
+      const fill = (score / 100) * circ;
+      return `<div class="risk-circle">
+        <svg width="48" height="48" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>
+          <circle cx="24" cy="24" r="${r}" fill="none" stroke="${color}" stroke-width="4"
+            stroke-dasharray="${fill} ${circ}" stroke-linecap="round"/>
+        </svg>
+        <span class="risk-circle-val" style="color:${color};font-size:12px;">${score}</span>
+      </div>`;
+    }
+
+    function renderAlertCard(a, idx) {
+      const score = getRiskScore(a.riskLevel);
+      const riskClass = a.riskLevel.toLowerCase();
+      const statusClass = a.status === 'Escalated' ? 'badge-escalated' : a.status === 'Cleared' ? 'badge-cleared' : 'badge-review';
+      const isPulse = a.riskLevel === 'High' ? 'pulse-card' : '';
+      return `<div class="alert-card ${riskClass} ${isPulse} fade-up" id="card-${a.alertId}" style="animation-delay:${idx*80}ms">
+        <div class="alert-card-header">
+          <div>
+            <div class="alert-id">${a.alertId}</div>
+            <div class="alert-ts">🕐 ${a.timestamp} &nbsp;|&nbsp; ${a.branch}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge ${riskClass === 'high' ? 'badge-high' : riskClass === 'medium' ? 'badge-medium' : 'badge-low'}">${a.riskLevel} Risk</span>
+            ${riskCircle(score, a.riskLevel)}
+          </div>
+        </div>
+        <div class="alert-pattern">${a.pattern}</div>
+        <div class="alert-desc">${a.description}</div>
+        <div class="alert-accounts">
+          ${a.accounts.map(acc => `<a href="graph.html" class="badge badge-review" style="text-decoration:none;cursor:pointer;">${acc}</a>`).join('')}
+        </div>
+        <div class="alert-amount">Amount Involved: <span>${formatINR(a.amount)}</span></div>
+        <div class="alert-footer">
+          <span class="badge ${statusClass}">${a.status}</span>
+          <div class="alert-actions">
+            <a href="graph.html" class="btn btn-primary btn-sm">🔍 Investigate</a>
+            <button class="btn btn-ghost btn-sm" onclick="dismissAlert('${a.alertId}')">✕ Dismiss</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function formatINR(amount) {
+      if (amount >= 10000000) return '₹' + (amount / 10000000).toFixed(2) + ' Cr';
+      if (amount >= 100000) return '₹' + (amount / 100000).toFixed(2) + ' L';
+      if (amount >= 1000) return '₹' + (amount / 1000).toFixed(1) + 'K';
+      return '₹' + amount.toLocaleString('en-IN');
+    }
+
+    function dismissAlert(id) {
+      const card = document.getElementById('card-' + id);
+      if (card) card.classList.add('dismissed');
+    }
+
+    function filterAlerts() {
+      const pattern = document.getElementById('filter-pattern').value;
+      const risk = document.getElementById('filter-risk').value;
+      const branch = document.getElementById('filter-branch').value;
+      const filtered = FRAUD_ALERTS.filter(a =>
+        (!pattern || a.pattern === pattern) &&
+        (!risk || a.riskLevel === risk) &&
+        (!branch || a.branch.includes(branch))
+      );
+      renderAlerts(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-pattern').value = '';
+      document.getElementById('filter-risk').value = '';
+      document.getElementById('filter-branch').value = '';
+      renderAlerts(FRAUD_ALERTS);
+    }
+
+    function renderAlerts(alerts) {
+      document.getElementById('alerts-grid').innerHTML = alerts.map((a, i) => renderAlertCard(a, i)).join('');
+    }
+
+    // Heatmap
+    function renderHeatmap() {
+      const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const hoursEl = document.getElementById('heatmap-hours');
+      const daysEl = document.getElementById('heatmap-days');
+
+      // Hour labels
+      hoursEl.innerHTML = Array.from({length:24},(_,i) => `<div class="heatmap-hour-label">${i}</div>`).join('');
+
+      // Generate data
+      daysEl.innerHTML = days.map(day => {
+        const cells = Array.from({length:24}, (_, h) => {
+          const base = ALERTS_BY_HOUR[h] || 0;
+          const val = Math.max(0, base + Math.floor(Math.random()*6 - 2));
+          const max = 25;
+          const intensity = Math.min(val / max, 1);
+          const alpha = 0.05 + intensity * 0.95;
+          const title = `${day} ${h}:00 — ${val} alerts`;
+          return `<div class="heatmap-cell" style="background:rgba(0,212,255,${alpha.toFixed(2)})" title="${title}"></div>`;
+        }).join('');
+        return `<div class="heatmap-row">
+          <div class="heatmap-day-label">${day}</div>
+          ${cells}
+        </div>`;
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderAlerts(FRAUD_ALERTS);
+      renderHeatmap();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FundTrace AI — STR Report Generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><text y='32' font-size='32'>🔍</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .report-layout { display:grid; grid-template-columns:420px 1fr; gap:24px; }
+    @media(max-width:900px){ .report-layout{grid-template-columns:1fr;} }
+
+    /* Form Panel */
+    .form-panel { display:flex; flex-direction:column; gap:16px; }
+    .form-card { padding:22px; }
+    .form-title { font-family:'Space Grotesk',sans-serif; font-size:16px; font-weight:700; color:var(--text); margin-bottom:18px; display:flex; align-items:center; gap:8px; }
+    .form-group { margin-bottom:14px; }
+    .form-label { display:block; font-size:11px; font-weight:700; letter-spacing:0.08em; color:var(--muted); text-transform:uppercase; margin-bottom:6px; }
+    .form-control {
+      width:100%; background:rgba(10,22,40,0.8); border:1px solid var(--border);
+      color:var(--text); padding:9px 13px; border-radius:var(--radius-sm);
+      font-size:13px; font-family:'Inter',sans-serif; outline:none;
+      transition:border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-control:focus { border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,212,255,0.1); }
+    .form-control::placeholder { color:rgba(143,168,200,0.4); }
+    textarea.form-control { resize:vertical; min-height:90px; }
+    .date-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    /* File input */
+    .file-input-wrap { position:relative; }
+    .file-input-wrap input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+    .file-input-display {
+      display:flex; align-items:center; gap:8px; padding:9px 13px;
+      background:rgba(10,22,40,0.8); border:1px dashed rgba(0,212,255,0.3);
+      border-radius:var(--radius-sm); font-size:12px; color:var(--muted);
+      cursor:pointer; transition:border-color 0.2s;
+    }
+    .file-input-wrap:hover .file-input-display { border-color:var(--cyan); color:var(--cyan); }
+    /* Generate button */
+    .btn-generate {
+      width:100%; padding:12px; font-size:14px; font-weight:700;
+      background:linear-gradient(135deg,#c0392b,var(--orange));
+      color:#fff; border:none; border-radius:var(--radius-sm);
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      gap:8px; transition:all 0.3s ease; margin-top:4px;
+    }
+    .btn-generate:hover { transform:scale(1.02); box-shadow:0 0 20px rgba(255,107,53,0.4); }
+
+    /* Preview Panel */
+    .preview-panel { position:sticky; top:80px; }
+    .str-preview {
+      background:#fff; color:#1a1a2e; border-radius:var(--radius);
+      padding:32px; font-family:'Times New Roman',serif; font-size:13px;
+      line-height:1.6; box-shadow:0 8px 40px rgba(0,0,0,0.5);
+      min-height:600px; position:relative;
+    }
+    .str-header { text-align:center; border-bottom:2px solid #1a1a2e; padding-bottom:16px; margin-bottom:20px; }
+    .str-logo-row { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:8px; }
+    .str-logo-box { width:48px; height:48px; background:linear-gradient(135deg,#0D6EFD,#00D4FF); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:20px; }
+    .str-org { font-size:11px; color:#555; }
+    .str-doc-title { font-size:16px; font-weight:700; color:#1a1a2e; letter-spacing:0.05em; margin:8px 0 4px; }
+    .str-ref { font-size:11px; color:#888; }
+    .str-section { margin-bottom:16px; }
+    .str-section-title { font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#555; border-bottom:1px solid #ddd; padding-bottom:4px; margin-bottom:10px; }
+    .str-field-row { display:grid; grid-template-columns:160px 1fr; gap:8px; margin-bottom:6px; }
+    .str-field-label { font-size:12px; color:#555; font-weight:600; }
+    .str-field-val { font-size:12px; color:#1a1a2e; font-weight:500; }
+    .str-narrative { font-size:12px; color:#1a1a2e; line-height:1.7; padding:10px; background:#f8f9fa; border-left:3px solid #0D6EFD; border-radius:0 4px 4px 0; }
+    .str-footer { margin-top:24px; padding-top:16px; border-top:1px solid #ddd; display:flex; justify-content:space-between; font-size:11px; color:#888; }
+    .str-watermark { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-30deg); font-size:48px; font-weight:900; color:rgba(0,0,0,0.04); pointer-events:none; white-space:nowrap; letter-spacing:0.1em; }
+    /* Submit button */
+    .btn-submit {
+      width:100%; padding:12px; font-size:14px; font-weight:700;
+      background:linear-gradient(135deg,#00a86b,var(--green));
+      color:#fff; border:none; border-radius:var(--radius-sm);
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      gap:8px; transition:all 0.3s ease; margin-top:12px;
+      opacity:0.4; pointer-events:none;
+    }
+    .btn-submit.enabled { opacity:1; pointer-events:all; box-shadow:0 0 20px rgba(0,200,150,0.3); }
+    .btn-submit.enabled:hover { transform:scale(1.02); box-shadow:0 0 28px rgba(0,200,150,0.5); }
+    .btn-download {
+      width:100%; padding:10px; font-size:13px; font-weight:600;
+      background:rgba(0,212,255,0.1); color:var(--cyan); border:1px solid var(--border);
+      border-radius:var(--radius-sm); cursor:pointer; display:flex; align-items:center;
+      justify-content:center; gap:8px; transition:all 0.3s ease; margin-top:8px;
+    }
+    .btn-download:hover { background:rgba(0,212,255,0.2); box-shadow:0 0 12px rgba(0,212,255,0.2); }
+    /* Filed STRs */
+    .filed-strs { margin-top:24px; }
+    .str-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 14px; background:var(--card-glass); border:1px solid var(--border);
+      border-radius:var(--radius-sm); margin-bottom:8px; font-size:12px;
+      border-left:3px solid var(--cyan); transition:all 0.2s;
+    }
+    .str-row:hover { background:rgba(0,212,255,0.06); }
+    .str-row-id { font-family:'Space Grotesk',sans-serif; font-weight:700; color:var(--cyan); }
+    .str-row-info { color:var(--muted); }
+    .progress-ring { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+    .field-complete { color:var(--green); }
+    .field-incomplete { color:var(--orange); }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">⚠ DEMO MODE — Simulated Data for Hackathon Presentation &nbsp;|&nbsp; iDEA 2.0 PSBs Hackathon Series 2026</div>
+
+  <nav class="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="hexagon">🔍</div>
+      <span class="nav-brand">FundTrace AI</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="graph.html">Graph Explorer</a></li>
+      <li><a href="alerts.html">Fraud Alerts</a></li>
+      <li><a href="report.html">STR Reports</a></li>
+    </ul>
+    <div class="live-badge"><div class="live-dot"></div>Live Monitoring</div>
+  </nav>
+  <div class="progress-bar-wrap"><div class="progress-bar-inner"></div></div>
+
+  <div class="page-layout">
+    <aside class="sidebar">
+      <button class="sidebar-toggle">☰</button>
+      <a href="index.html" class="sidebar-nav-item"><span class="icon">⬛</span><span>Dashboard</span></a>
+      <a href="graph.html" class="sidebar-nav-item"><span class="icon">🕸</span><span>Graph Explorer</span></a>
+      <a href="alerts.html" class="sidebar-nav-item"><span class="icon">🚨</span><span>Fraud Alerts</span></a>
+      <a href="report.html" class="sidebar-nav-item active"><span class="icon">📄</span><span>STR Reports</span></a>
+      <div class="sidebar-section">System</div>
+      <div class="system-health">
+        <div class="health-title">System Health</div>
+        <div class="health-item"><span>Kafka</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>Neo4j</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>ML Engine</span><div class="health-dot green"></div></div>
+        <div class="health-item"><span>FIU API</span><div class="health-dot yellow"></div></div>
+      </div>
+      <div class="mini-chart">
+        <div class="mini-chart-title">Alerts / Hour</div>
+        <div class="mini-bars" id="mini-chart-bars"></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="section-title fade-up" style="font-size:20px;margin-bottom:20px;">📄 STR Report Generator</div>
+
+      <div class="report-layout">
+        <!-- Left: Form -->
+        <div class="form-panel">
+          <div class="card form-card fade-up">
+            <div class="form-title">📝 Report Details</div>
+
+            <div class="form-group">
+              <label class="form-label">Reporting Entity</label>
+              <select class="form-control" id="f-entity" oninput="updatePreview()">
+                <option value="">Select Bank / Entity</option>
+                <option value="State Bank of India">State Bank of India</option>
+                <option value="Punjab National Bank">Punjab National Bank</option>
+                <option value="Bank of Baroda">Bank of Baroda</option>
+                <option value="Canara Bank">Canara Bank</option>
+                <option value="Union Bank of India">Union Bank of India</option>
+                <option value="Bank of India">Bank of India</option>
+                <option value="Central Bank of India">Central Bank of India</option>
+                <option value="Indian Overseas Bank">Indian Overseas Bank</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Branch Code</label>
+              <input type="text" class="form-control" id="f-branch" placeholder="e.g. MUM-001" oninput="updatePreview()" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Account Number</label>
+              <input type="text" class="form-control" id="f-account" placeholder="e.g. ACC-7823" oninput="updatePreview()" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Suspicious Pattern</label>
+              <select class="form-control" id="f-pattern" oninput="updatePreview()">
+                <option value="">Select Pattern</option>
+                <option value="Round-Tripping">Round-Tripping</option>
+                <option value="Layering">Layering</option>
+                <option value="Structuring">Structuring</option>
+                <option value="Dormant Activation">Dormant Activation</option>
+                <option value="Shell Company Activity">Shell Company Activity</option>
+                <option value="Trade-Based Money Laundering">Trade-Based Money Laundering</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Transaction Period</label>
+              <div class="date-row">
+                <input type="date" class="form-control" id="f-from" value="2026-03-05" oninput="updatePreview()" />
+                <input type="date" class="form-control" id="f-to" value="2026-03-14" oninput="updatePreview()" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Amount Involved (₹)</label>
+              <input type="number" class="form-control" id="f-amount" placeholder="e.g. 4800000" oninput="updatePreview()" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Narrative</label>
+              <textarea class="form-control" id="f-narrative" placeholder="Describe the suspicious activity in detail..." oninput="updatePreview()"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Supporting Evidence</label>
+              <div class="file-input-wrap">
+                <input type="file" id="f-evidence" multiple accept=".pdf,.xlsx,.csv,.jpg,.png" onchange="updatePreview()" />
+                <div class="file-input-display">
+                  <span>📎</span>
+                  <span id="file-label">Attach transaction logs, screenshots...</span>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-generate" onclick="generateSTR()">
+              📄 Generate STR
+            </button>
+          </div>
+
+          <!-- Filed STRs -->
+          <div class="card card-pad fade-up filed-strs">
+            <div class="section-title" style="font-size:14px;">Recently Filed STRs</div>
+            <div id="filed-strs-list"></div>
+          </div>
+        </div>
+
+        <!-- Right: Preview -->
+        <div class="preview-panel fade-up">
+          <div style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">
+            <div class="section-title" style="margin-bottom:0;">Live Preview</div>
+            <div class="progress-ring">
+              <span id="fields-done">0</span>/7 fields
+              <span id="fields-status" class="field-incomplete">●</span>
+            </div>
+          </div>
+
+          <div class="str-preview" id="str-preview">
+            <div class="str-watermark">DRAFT</div>
+            <div class="str-header">
+              <div class="str-logo-row">
+                <div class="str-logo-box">🏦</div>
+                <div>
+                  <div style="font-size:14px;font-weight:700;color:#1a1a2e;">Financial Intelligence Unit — India</div>
+                  <div class="str-org">Ministry of Finance, Government of India</div>
+                </div>
+              </div>
+              <div class="str-doc-title">SUSPICIOUS TRANSACTION REPORT (STR)</div>
+              <div class="str-ref">Reference: <strong id="prev-ref">FIU-STR-2026-XXXX</strong> &nbsp;|&nbsp; Date: <strong id="prev-date"></strong></div>
+            </div>
+
+            <div class="str-section">
+              <div class="str-section-title">Section A — Reporting Entity</div>
+              <div class="str-field-row"><div class="str-field-label">Bank / Entity:</div><div class="str-field-val" id="prev-entity">—</div></div>
+              <div class="str-field-row"><div class="str-field-label">Branch Code:</div><div class="str-field-val" id="prev-branch">—</div></div>
+            </div>
+
+            <div class="str-section">
+              <div class="str-section-title">Section B — Subject Account</div>
+              <div class="str-field-row"><div class="str-field-label">Account Number:</div><div class="str-field-val" id="prev-account">—</div></div>
+              <div class="str-field-row"><div class="str-field-label">Suspicious Pattern:</div><div class="str-field-val" id="prev-pattern">—</div></div>
+            </div>
+
+            <div class="str-section">
+              <div class="str-section-title">Section C — Transaction Details</div>
+              <div class="str-field-row"><div class="str-field-label">Period From:</div><div class="str-field-val" id="prev-from">—</div></div>
+              <div class="str-field-row"><div class="str-field-label">Period To:</div><div class="str-field-val" id="prev-to">—</div></div>
+              <div class="str-field-row"><div class="str-field-label">Amount Involved:</div><div class="str-field-val" id="prev-amount">—</div></div>
+            </div>
+
+            <div class="str-section">
+              <div class="str-section-title">Section D — Narrative</div>
+              <div class="str-narrative" id="prev-narrative">Narrative will appear here as you type...</div>
+            </div>
+
+            <div class="str-section">
+              <div class="str-section-title">Section E — Supporting Evidence</div>
+              <div class="str-field-val" id="prev-evidence" style="font-size:12px;color:#555;">No files attached</div>
+            </div>
+
+            <div class="str-footer">
+              <span>Generated by FundTrace AI v2.0</span>
+              <span>Confidential — For FIU-IND Use Only</span>
+            </div>
+          </div>
+
+          <button class="btn-submit" id="btn-submit">
+            ✅ Submit to FIU-IND
+          </button>
+          <button class="btn-download" onclick="downloadSTR()">
+            ⬇ Download PDF
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    FundTrace AI — Built for iDEA 2.0 &nbsp;|&nbsp; PSBs Hackathon Series 2026 &nbsp;|&nbsp; Ministry of Finance, Government of India
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let strRefNum = Math.floor(Math.random() * 9000 + 1000);
+
+    function pad(n) { return String(n).padStart(4, '0'); }
+
+    function formatINR(amount) {
+      if (!amount) return '—';
+      const n = parseFloat(amount);
+      if (n >= 10000000) return '₹' + (n / 10000000).toFixed(2) + ' Cr';
+      if (n >= 100000) return '₹' + (n / 100000).toFixed(2) + ' L';
+      return '₹' + n.toLocaleString('en-IN');
+    }
+
+    function updatePreview() {
+      const entity = document.getElementById('f-entity').value;
+      const branch = document.getElementById('f-branch').value;
+      const account = document.getElementById('f-account').value;
+      const pattern = document.getElementById('f-pattern').value;
+      const from = document.getElementById('f-from').value;
+      const to = document.getElementById('f-to').value;
+      const amount = document.getElementById('f-amount').value;
+      const narrative = document.getElementById('f-narrative').value;
+      const fileInput = document.getElementById('f-evidence');
+
+      document.getElementById('prev-entity').textContent = entity || '—';
+      document.getElementById('prev-branch').textContent = branch || '—';
+      document.getElementById('prev-account').textContent = account || '—';
+      document.getElementById('prev-pattern').textContent = pattern || '—';
+      document.getElementById('prev-from').textContent = from || '—';
+      document.getElementById('prev-to').textContent = to || '—';
+      document.getElementById('prev-amount').textContent = formatINR(amount);
+      document.getElementById('prev-narrative').textContent = narrative || 'Narrative will appear here as you type...';
+      document.getElementById('prev-date').textContent = new Date().toLocaleDateString('en-IN');
+
+      if (fileInput.files.length > 0) {
+        document.getElementById('prev-evidence').textContent = Array.from(fileInput.files).map(f => f.name).join(', ');
+        document.getElementById('file-label').textContent = fileInput.files.length + ' file(s) attached';
+      }
+
+      // Count filled fields
+      const fields = [entity, branch, account, pattern, from, to, amount];
+      const filled = fields.filter(f => f && f.trim() !== '').length;
+      document.getElementById('fields-done').textContent = filled;
+      const statusEl = document.getElementById('fields-status');
+      if (filled === 7) {
+        statusEl.className = 'field-complete';
+        document.getElementById('btn-submit').classList.add('enabled');
+      } else {
+        statusEl.className = 'field-incomplete';
+        document.getElementById('btn-submit').classList.remove('enabled');
+      }
+    }
+
+    function generateSTR() {
+      strRefNum++;
+      document.getElementById('prev-ref').textContent = 'FIU-STR-2026-' + pad(strRefNum);
+      updatePreview();
+      // Remove watermark
+      const wm = document.querySelector('.str-watermark');
+      if (wm) wm.style.display = 'none';
+    }
+
+    function downloadSTR() {
+      const preview = document.getElementById('str-preview');
+      const win = window.open('', '_blank');
+      win.document.write(`<html><head><title>STR Report</title>
+        <style>body{font-family:'Times New Roman',serif;padding:40px;color:#1a1a2e;font-size:13px;line-height:1.6;}
+        .str-watermark{display:none!important;}</style></head><body>`);
+      win.document.write(preview.innerHTML);
+      win.document.write('</body></html>');
+      win.document.close();
+      win.print();
+    }
+
+    // Render filed STRs
+    function renderFiledSTRs() {
+      const container = document.getElementById('filed-strs-list');
+      container.innerHTML = STR_REPORTS.slice(0, 5).map(s => {
+        const statusClass = s.status === 'Submitted' ? 'badge-cleared' : s.status === 'Under Review' ? 'badge-review' : 'badge-escalated';
+        return `<div class="str-row">
+          <div>
+            <div class="str-row-id">${s.strId}</div>
+            <div class="str-row-info">${s.accountNumber} &nbsp;·&nbsp; ${s.pattern}</div>
+          </div>
+          <span class="badge ${statusClass}">${s.status}</span>
+        </div>`;
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('prev-date').textContent = new Date().toLocaleDateString('en-IN');
+      renderFiledSTRs();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FundTrace AI — Graph Explorer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><text y='32' font-size='32'>🔍</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css" />
+  <style>
+    .graph-page { display:flex; flex-direction:column; height:calc(100vh - 62px); overflow:hidden; }
+    .graph-controls {
+      display:flex; align-items:center; gap:12px; padding:14px 24px;
+      background:rgba(10,22,40,0.95); border-bottom:1px solid var(--border);
+      flex-wrap:wrap;
+    }
+    .graph-controls input, .graph-controls select {
+      background:rgba(17,34,64,0.9); border:1px solid var(--border);
+      color:var(--text); padding:8px 14px; border-radius:var(--radius-sm);
+      font-size:13px; font-family:'Inter',sans-serif; outline:none;
+      transition:border-color 0.2s;
+    }
+    .graph-controls input:focus, .graph-controls select:focus { border-color:var(--cyan); }
+    .graph-controls input { width:220px; }
+    .graph-controls select { width:180px; }
+    .graph-controls input[type="date"] { width:150px; color:var(--muted); }
+    .graph-main { display:flex; flex:1; overflow:hidden; position:relative; }
+    #graph-canvas {
+      flex:1; background:#071221;
+      background-image: radial-gradient(rgba(0,212,255,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    /* Node panel */
+    .node-panel {
+      width:0; overflow:hidden; background:rgba(10,22,40,0.97);
+      border-left:1px solid var(--border); transition:width 0.35s ease;
+      display:flex; flex-direction:column;
+    }
+    .node-panel.open { width:320px; }
+    .node-panel-inner { padding:20px; width:320px; overflow-y:auto; height:100%; }
+    .panel-header {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border);
+    }
+    .panel-account-id {
+      font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; color:var(--cyan);
+    }
+    .panel-close { background:none; border:none; color:var(--muted); cursor:pointer; font-size:18px; }
+    .panel-close:hover { color:var(--text); }
+    .panel-field { margin-bottom:12px; }
+    .panel-field-label { font-size:10px; font-weight:700; letter-spacing:0.1em; color:var(--muted); text-transform:uppercase; margin-bottom:4px; }
+    .panel-field-val { font-size:13px; color:var(--text); font-weight:500; }
+    /* Risk gauge */
+    .risk-gauge-wrap { display:flex; flex-direction:column; align-items:center; margin:16px 0; }
+    .risk-gauge {
+      width:100px; height:50px; position:relative; overflow:hidden;
+    }
+    .risk-gauge-bg {
+      width:100px; height:100px; border-radius:50%;
+      border:8px solid rgba(0,212,255,0.1);
+      position:absolute; top:0; left:0;
+      clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+    }
+    .risk-gauge-fill {
+      width:100px; height:100px; border-radius:50%;
+      border:8px solid var(--orange);
+      position:absolute; top:0; left:0;
+      clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+      transform-origin:50% 50%;
+      transform:rotate(0deg);
+      transition:transform 0.8s ease, border-color 0.4s;
+    }
+    .risk-score-val {
+      font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700;
+      margin-top:6px;
+    }
+    .risk-score-label { font-size:10px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; }
+    /* Panel table */
+    .panel-table { width:100%; border-collapse:collapse; margin-top:8px; }
+    .panel-table th { font-size:9px; font-weight:700; letter-spacing:0.1em; color:var(--muted); text-transform:uppercase; padding:6px 4px; border-bottom:1px solid var(--border); }
+    .panel-table td { padding:6px 4px; border-bottom:1px solid rgba(0,212,255,0.05); }
+    /* Legend */
+    .graph-legend {
+      position:absolute; top:16px; left:16px; z-index:10;
+      background:rgba(10,22,40,0.9); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:12px 14px; backdrop-filter:blur(8px);
+    }
+    .legend-title { font-size:10px; font-weight:700; letter-spacing:0.1em; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+    .legend-item { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:11px; color:var(--text); }
+    .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .legend-diamond { width:10px; height:10px; transform:rotate(45deg); flex-shrink:0; }
+    .legend-square { width:10px; height:10px; flex-shrink:0; }
+    /* Suspect pulse */
+    #suspect-pulse {
+      position:absolute; width:80px; height:80px; border-radius:50%;
+      border:2px solid rgba(255,59,59,0.5); pointer-events:none;
+      animation:suspectPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes suspectPulse {
+      0% { transform:scale(0.8); opacity:0.8; }
+      50% { transform:scale(1.2); opacity:0.3; }
+      100% { transform:scale(0.8); opacity:0.8; }
+    }
+    /* Path trace */
+    .path-trace-section { padding:16px 24px; background:rgba(10,22,40,0.95); border-top:1px solid var(--border); }
+    .path-trace-title { font-size:11px; font-weight:700; letter-spacing:0.1em; color:var(--muted); text-transform:uppercase; margin-bottom:12px; }
+    .path-trace { display:flex; align-items:center; gap:0; overflow-x:auto; padding-bottom:4px; }
+    .path-node {
+      display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0;
+    }
+    .path-circle {
+      width:36px; height:36px; border-radius:50%; display:flex; align-items:center;
+      justify-content:center; font-size:9px; font-weight:700; color:#fff;
+      border:2px solid rgba(255,255,255,0.2); text-align:center; line-height:1.1;
+    }
+    .path-label { font-size:9px; color:var(--muted); text-align:center; max-width:60px; }
+    .path-arrow {
+      width:40px; height:2px; background:linear-gradient(90deg,var(--cyan),rgba(0,212,255,0.3));
+      flex-shrink:0; position:relative; margin-bottom:20px;
+    }
+    .path-arrow::after {
+      content:''; position:absolute; right:-4px; top:-4px;
+      border:5px solid transparent; border-left-color:var(--cyan);
+    }
+    .path-edge-label {
+      font-size:9px; color:var(--muted); text-align:center; margin-bottom:20px;
+      white-space:nowrap; flex-shrink:0; padding:0 4px;
+    }
+    /* Stats bar */
+    .graph-stats-bar {
+      display:flex; gap:20px; padding:10px 24px;
+      background:rgba(10,22,40,0.9); border-bottom:1px solid var(--border);
+      font-size:12px; flex-wrap:wrap;
+    }
+    .graph-stat { display:flex; align-items:center; gap:6px; color:var(--muted); }
+    .graph-stat strong { color:var(--cyan); font-family:'Space Grotesk',sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">⚠ DEMO MODE — Simulated Data for Hackathon Presentation &nbsp;|&nbsp; iDEA 2.0 PSBs Hackathon Series 2026</div>
+
+  <nav class="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="hexagon">🔍</div>
+      <span class="nav-brand">FundTrace AI</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Dashboard</a></li>
+      <li><a href="graph.html">Graph Explorer</a></li>
+      <li><a href="alerts.html">Fraud Alerts</a></li>
+      <li><a href="report.html">STR Reports</a></li>
+    </ul>
+    <div class="live-badge"><div class="live-dot"></div>Live Monitoring</div>
+  </nav>
+  <div class="progress-bar-wrap"><div class="progress-bar-inner"></div></div>
+
+  <div class="graph-page">
+    <!-- Controls -->
+    <div class="graph-controls">
+      <input type="text" id="search-account" placeholder="🔍  Enter Account Number or Customer ID" value="ACC-7823" />
+      <select id="pattern-select">
+        <option value="all">All Patterns</option>
+        <option value="round-tripping" selected>Round-Tripping</option>
+        <option value="layering">Layering</option>
+        <option value="structuring">Structuring</option>
+        <option value="dormant">Dormant Activation</option>
+      </select>
+      <input type="date" id="date-from" value="2026-03-05" />
+      <span style="color:var(--muted);font-size:12px;">to</span>
+      <input type="date" id="date-to" value="2026-03-15" />
+      <button class="btn btn-primary" onclick="initGraph()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Trace Flow
+      </button>
+      <button class="btn btn-ghost" onclick="network && network.fit()">⊞ Fit View</button>
+      <button class="btn btn-ghost" onclick="network && network.setOptions({physics:{enabled:true}});setTimeout(()=>network.setOptions({physics:{enabled:false}}),2000)">⟳ Re-layout</button>
+    </div>
+
+    <!-- Stats bar -->
+    <div class="graph-stats-bar">
+      <div class="graph-stat">Nodes: <strong>11</strong></div>
+      <div class="graph-stat">Edges: <strong>14</strong></div>
+      <div class="graph-stat">Total Flow: <strong>₹4.8 Cr</strong></div>
+      <div class="graph-stat">Pattern: <strong>Round-Tripping + Layering</strong></div>
+      <div class="graph-stat">Risk Score: <strong style="color:#FF3B3B;">92 / 100</strong></div>
+      <div class="graph-stat">Hops: <strong>4</strong></div>
+      <div class="graph-stat" style="margin-left:auto;color:var(--cyan);font-size:11px;">Click any node to inspect &nbsp;|&nbsp; Drag to explore &nbsp;|&nbsp; Scroll to zoom</div>
+    </div>
+
+    <!-- Graph + Panel -->
+    <div class="graph-main">
+      <div id="graph-canvas" style="position:relative;">
+        <div id="suspect-pulse"></div>
+        <!-- Legend -->
+        <div class="graph-legend">
+          <div class="legend-title">Node Legend</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#FF3B3B;"></div>Suspect Account</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#FF6B35;"></div>Intermediary</div>
+          <div class="legend-item"><div class="legend-diamond" style="background:#FFD700;"></div>Shell Company</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#8FA8C8;"></div>Destination</div>
+          <div class="legend-item"><div class="legend-square" style="background:#0D6EFD;"></div>FIU-IND</div>
+          <div class="legend-item" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
+            <div style="width:24px;height:2px;background:var(--cyan);border-radius:1px;"></div>Normal Flow
+          </div>
+          <div class="legend-item">
+            <div style="width:24px;height:2px;background:#FF3B3B;border-radius:1px;border-top:2px dashed #FF3B3B;"></div>Return Flow
+          </div>
+        </div>
+      </div>
+
+      <!-- Node Detail Panel -->
+      <div class="node-panel" id="node-panel">
+        <div class="node-panel-inner">
+          <div class="panel-header">
+            <div class="panel-account-id" id="panel-account-id">—</div>
+            <button class="panel-close" onclick="hideNodePanel()">✕</button>
+          </div>
+          <div class="panel-field">
+            <div class="panel-field-label">Customer Name</div>
+            <div class="panel-field-val" id="panel-customer">—</div>
+          </div>
+          <div class="panel-field">
+            <div class="panel-field-label">Branch</div>
+            <div class="panel-field-val" id="panel-branch">—</div>
+          </div>
+          <div class="panel-field">
+            <div class="panel-field-label">Balance</div>
+            <div class="panel-field-val" id="panel-balance">—</div>
+          </div>
+          <div class="risk-gauge-wrap">
+            <div class="risk-gauge">
+              <div class="risk-gauge-bg"></div>
+              <div class="risk-gauge-fill" id="risk-gauge-fill"></div>
+            </div>
+            <div class="risk-score-val" id="panel-risk">—</div>
+            <div class="risk-score-label">Risk Score</div>
+          </div>
+          <div class="panel-field">
+            <div class="panel-field-label">Linked Accounts</div>
+            <div id="panel-linked" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;"></div>
+          </div>
+          <div class="panel-field" style="margin-top:16px;">
+            <div class="panel-field-label">Recent Transactions</div>
+            <table class="panel-table">
+              <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Party</th></tr></thead>
+              <tbody id="panel-txn-tbody"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:8px;">
+            <a href="alerts.html" class="btn btn-danger btn-sm" style="flex:1;justify-content:center;">🚨 Flag Alert</a>
+            <a href="report.html" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center;">📄 File STR</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Path Trace -->
+    <div class="path-trace-section">
+      <div class="path-trace-title">🔗 Fund Flow Path — Complete Hop-by-Hop Trace</div>
+      <div class="path-trace" id="path-trace">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    FundTrace AI — Built for iDEA 2.0 &nbsp;|&nbsp; PSBs Hackathon Series 2026 &nbsp;|&nbsp; Ministry of Finance, Government of India
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script src="graph.js"></script>
+  <script>
+    const PATH_STEPS = [
+      { id: 'ACC-7823', label: 'ACC-7823', color: '#FF3B3B', risk: 'Suspect' },
+      { edge: '₹4.8L | 14 Mar' },
+      { id: 'ACC-1142', label: 'ACC-1142', color: '#FF6B35', risk: 'Intermediary' },
+      { edge: '₹4.8L | 14 Mar' },
+      { id: 'SHELL-A', label: 'SHELL-A', color: '#FFD700', risk: 'Shell Co.' },
+      { edge: '₹4.75L | 14 Mar' },
+      { id: 'ACC-9901', label: 'ACC-9901', color: '#8FA8C8', risk: 'Destination' },
+      { edge: '₹9.5L | 13 Mar' },
+      { id: 'FIU-IND', label: 'FIU-IND', color: '#0D6EFD', risk: 'Regulator' }
+    ];
+
+    function renderPathTrace() {
+      const container = document.getElementById('path-trace');
+      container.innerHTML = PATH_STEPS.map(step => {
+        if (step.edge) {
+          return `<div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
+            <div class="path-arrow"></div>
+            <div style="font-size:9px;color:var(--muted);white-space:nowrap;margin-top:-16px;">${step.edge}</div>
+          </div>`;
+        }
+        return `<div class="path-node">
+          <div class="path-circle" style="background:${step.color};box-shadow:0 0 12px ${step.color}60;">${step.label.replace('-','\n')}</div>
+          <div class="path-label" style="color:${step.color};">${step.risk}</div>
+        </div>`;
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderPathTrace();
+      setTimeout(initGraph, 200);
+    });
+  </script>
+</body>
+</html>
